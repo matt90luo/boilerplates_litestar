@@ -1,4 +1,12 @@
 from app.db.models._audit_log import AuditLog
+from app.db.models._billing import (
+    CreditLedger,
+    CreditLedgerEntryType,
+    CreditWallet,
+    PaymentOrder,
+    PaymentOrderStatus,
+    StripeWebhookEvent,
+)
 from app.db.models._oauth_account import UserOAuthAccount
 from app.db.models._queues import QueueEventHistory, QueueMaintenance, QueueTask, QueueTaskReservation
 from app.db.models._role import Role
@@ -28,9 +36,14 @@ __all__ = (
     "APIKey",
     "AppStore",
     "AuditLog",
+    "CreditLedger",
+    "CreditLedgerEntryType",
+    "CreditWallet",
     "MFALoginChallenge",
     "OAuthTransaction",
     "PasskeyChallenge",
+    "PaymentOrder",
+    "PaymentOrderStatus",
     "PurposeToken",
     "QueueEventHistory",
     "QueueMaintenance",
@@ -38,6 +51,7 @@ __all__ = (
     "QueueTaskReservation",
     "Role",
     "StepUpGrant",
+    "StripeWebhookEvent",
     "Tag",
     "Team",
     "TeamInvitation",

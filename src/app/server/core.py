@@ -30,6 +30,8 @@ from app import config
 from app.__metadata__ import __version__
 from app.db import models as m
 from app.domain.accounts.security import AuditLogEventSink, sanitize_event_details
+from app.domain.billing.gateway import PaymentGatewayProtocol
+from app.domain.billing.services import BillingService, CreditLedgerService, PaymentOrderService
 from app.lib.email import AppEmailService
 from app.lib.exceptions import (
     ApplicationClientError,
@@ -271,6 +273,10 @@ class ApplicationCore(InitPluginProtocol, CLIPluginProtocol):
                 "AppEmailService": AppEmailService,
                 "EmailService": EmailService,
                 "QueueService": QueueService,
+                "BillingService": BillingService,
+                "PaymentOrderService": PaymentOrderService,
+                "CreditLedgerService": CreditLedgerService,
+                "PaymentGatewayProtocol": PaymentGatewayProtocol,
                 "m": m,
                 "User": m.User,
                 "UUID": UUID,

@@ -15,7 +15,8 @@ dependencies = [
     "litestar-autowire[queues]",
     "litestar-mcp",
     "litestar-asyncapi",
-    "litestar-queues[advanced-alchemy]"
+    "litestar-queues[advanced-alchemy]",
+    "stripe>=12.0.0",
 ]
 
 

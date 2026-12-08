@@ -667,6 +667,42 @@ class LogSettings:
 
 
 @dataclass
+class StripeSettings:
+    """Stripe Checkout and webhook configuration settings."""
+
+    SECRET_KEY: str = field(default_factory=get_env("STRIPE_SECRET_KEY", ""))
+    WEBHOOK_SECRET: str = field(default_factory=get_env("STRIPE_WEBHOOK_SECRET", ""))
+    CREDIT_PACK_KEYS: list[str] = field(
+        default_factory=get_env("STRIPE_CREDIT_PACK_KEYS", ["25-credits", "50-credits", "100-credits"])
+    )
+    SUCCESS_URL: str = field(default_factory=get_env("STRIPE_SUCCESS_URL", ""))
+    CANCEL_URL: str = field(default_factory=get_env("STRIPE_CANCEL_URL", ""))
+
+    def normalized_pack_keys(self) -> tuple[str, ...]:
+        """Return deduplicated, non-empty Stripe Price lookup keys in configured order."""
+        seen: list[str] = []
+        for raw_key in self.CREDIT_PACK_KEYS:
+            key = raw_key.strip()
+            if key and key not in seen:
+                seen.append(key)
+        return tuple(seen)
+
+    def resolve_success_url(self, app_url: str, order_id: UUID) -> str:
+        """Build the Stripe Checkout success return URL for ``order_id``."""
+        if self.SUCCESS_URL:
+            return self.SUCCESS_URL.replace("{ORDER_ID}", str(order_id))
+        base = app_url.rstrip("/")
+        return f"{base}/billing/checkout/success?order_id={order_id}&session_id={{CHECKOUT_SESSION_ID}}"
+
+    def resolve_cancel_url(self, app_url: str, order_id: UUID) -> str:
+        """Build the Stripe Checkout cancel return URL for ``order_id``."""
+        if self.CANCEL_URL:
+            return self.CANCEL_URL.replace("{ORDER_ID}", str(order_id))
+        base = app_url.rstrip("/")
+        return f"{base}/billing/checkout/cancel?order_id={order_id}"
+
+
+@dataclass
 class Settings:
     """Top-level application settings aggregate."""
 
@@ -679,6 +715,7 @@ class Settings:
     log: LogSettings = field(default_factory=LogSettings)
     email: EmailSettings = field(default_factory=EmailSettings)
     storage: StorageSettings = field(default_factory=StorageSettings)
+    stripe: StripeSettings = field(default_factory=StripeSettings)
 
     @classmethod
     @lru_cache(maxsize=1, typed=True)
@@ -703,6 +740,7 @@ class Settings:
             log = LogSettings()
             email = EmailSettings()
             storage = StorageSettings()
+            stripe = StripeSettings()
         except Exception as exc:  # noqa: BLE001
             logger.fatal("Could not load settings. %s", exc)
             sys.exit(1)
@@ -716,6 +754,7 @@ class Settings:
             log=log,
             email=email,
             storage=storage,
+            stripe=stripe,
         )
 
 
