@@ -1,0 +1,30 @@
+[project]
+name = "boilerplates-litestar"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "litestar[standard]",
+    "litestar[jinja,structlog,cryptography]",
+    "advanced-alchemy[uuid,obstore,pwdlib,cryptography]>=1.13.0b4",
+    "asyncpg",
+    "python-dotenv",
+    "litestar-email[smtp,httpx]",
+    "litestar-security[argon2,mfa,oauth,passkeys]",
+    "litestar-autowire[queues]",
+    "litestar-mcp",
+    "litestar-asyncapi",
+    "litestar-queues[advanced-alchemy]"
+]
+
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/app"]
+
+[project.scripts]
+app = "app.__main__:run_cli"

@@ -1,0 +1,86 @@
+# syntax=docker/dockerfile:1.7
+# =============================================================================
+# Development Python Container
+# =============================================================================
+ARG PYTHON_VERSION=3.13
+ARG DEBIAN_VERSION=bookworm
+ARG BUILDER_IMAGE=python:${PYTHON_VERSION}-slim-${DEBIAN_VERSION}
+
+FROM ${BUILDER_IMAGE} AS python-base
+
+ARG LITESTAR_APP="app.server.asgi:create_app"
+
+ENV UV_LINK_MODE=copy \
+    UV_COMPILE_BYTECODE=1 \
+    PATH="/workspace/app/.venv/bin:/usr/local/bin:$PATH" \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONFAULTHANDLER=1 \
+    PYTHONHASHSEED=random \
+    LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8 \
+    LITESTAR_APP="${LITESTAR_APP}"
+
+RUN --mount=type=cache,id=apt-cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,id=apt-lib,target=/var/lib/apt,sharing=locked \
+    apt-get update \
+    && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends \
+        build-essential \
+        git \
+        tini \
+        ca-certificates \
+    && rm -rf /var/log/* /tmp/* \
+    && mkdir -p /workspace/app /cloudsql
+
+COPY --from=ghcr.io/astral-sh/uv:0.13.8 /uv /uvx /bin/
+COPY --from=oven/bun:1.4.5 /usr/local/bin/bun /usr/local/bin/bun
+
+FROM python-base AS builder
+
+ARG UV_INSTALL_ARGS="--all-extras --dev"
+
+ENV UV_LINK_MODE=copy \
+    UV_COMPILE_BYTECODE=1 \
+    UV_SYSTEM_PYTHON=1 \
+    PATH="/workspace/app/.venv/bin:/usr/local/bin:$PATH"
+
+WORKDIR /workspace/app
+
+COPY pyproject.toml uv.lock README.md ./
+COPY src/js/web/package.json src/js/web/bun.lock ./src/js/web/
+COPY src/js/web/biome.json src/js/web/vite.config.ts src/js/web/tsconfig.json src/js/web/openapi-ts.config.ts ./src/js/web/
+COPY src/js/templates/package.json src/js/templates/bun.lock ./src/js/templates/
+
+WORKDIR /workspace/app/src/js/web
+RUN bun install --frozen-lockfile --ignore-scripts
+
+WORKDIR /workspace/app/src/js/templates
+RUN bun install --frozen-lockfile --ignore-scripts
+WORKDIR /workspace/app
+
+RUN --mount=type=cache,id=uv-cache,target=/root/.cache/uv \
+    uv venv \
+    && uv sync ${UV_INSTALL_ARGS} --frozen --no-install-project --no-editable --no-build
+
+COPY tools ./tools/
+COPY src/js/web/ ./src/js/web/
+COPY src/js/templates/ ./src/js/templates/
+COPY src/py/ ./src/py/
+
+RUN mkdir -p src/py/app/server/static/web src/py/app/server/static/email
+
+RUN cd src/js/templates && bun run build
+
+RUN --mount=type=cache,id=uv-cache,target=/root/.cache/uv \
+    uv sync ${UV_INSTALL_ARGS} --frozen --no-build \
+    && app assets generate-types \
+    && app assets build
+
+STOPSIGNAL SIGTERM
+EXPOSE 8000
+
+ENTRYPOINT ["tini", "--"]
+CMD ["app", "run", "--host", "0.0.0.0", "--reload"]
+
+VOLUME /workspace/app
