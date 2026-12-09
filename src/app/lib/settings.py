@@ -62,6 +62,7 @@ from sqlalchemy import select
 from sqlalchemy.pool import NullPool
 
 from app.__metadata__ import __version__ as current_version
+from app.lib.clients.config import ClientsConfig, GrpcEndpointConfig, HttpEndpointConfig
 from app.lib.log import is_tty, log_server_error, stdlib_logger_processors, structlog_processors
 from app.utils.env import get_env
 
@@ -703,6 +704,57 @@ class StripeSettings:
 
 
 @dataclass
+class ClientsSettings:
+    """Global defaults and example upstream endpoints for managed HTTPX and gRPC clients."""
+
+    EAGER_CONNECT: bool = field(default_factory=get_env("CLIENTS_EAGER_CONNECT", False))
+    HTTP_CONNECT_TIMEOUT: float = field(default_factory=get_env("CLIENTS_HTTP_CONNECT_TIMEOUT", 5.0))
+    HTTP_READ_TIMEOUT: float = field(default_factory=get_env("CLIENTS_HTTP_READ_TIMEOUT", 15.0))
+    HTTP_WRITE_TIMEOUT: float = field(default_factory=get_env("CLIENTS_HTTP_WRITE_TIMEOUT", 15.0))
+    HTTP_POOL_TIMEOUT: float = field(default_factory=get_env("CLIENTS_HTTP_POOL_TIMEOUT", 5.0))
+    HTTP_MAX_CONNECTIONS: int = field(default_factory=get_env("CLIENTS_HTTP_MAX_CONNECTIONS", 100))
+    HTTP_MAX_KEEPALIVE_CONNECTIONS: int = field(default_factory=get_env("CLIENTS_HTTP_MAX_KEEPALIVE_CONNECTIONS", 20))
+    HTTP_MAX_RETRIES: int = field(default_factory=get_env("CLIENTS_HTTP_MAX_RETRIES", 2))
+    GRPC_DEFAULT_TIMEOUT: float = field(default_factory=get_env("CLIENTS_GRPC_DEFAULT_TIMEOUT", 10.0))
+    GRPC_CLOSE_GRACE_SECONDS: float = field(default_factory=get_env("CLIENTS_GRPC_CLOSE_GRACE_SECONDS", 5.0))
+    EXAMPLE_HTTP_BASE_URL: str = field(default_factory=get_env("EXAMPLE_HTTP_BASE_URL", ""))
+    EXAMPLE_HTTP_API_KEY: str = field(default_factory=get_env("EXAMPLE_HTTP_API_KEY", ""), repr=False)
+    EXAMPLE_GRPC_TARGET: str = field(default_factory=get_env("EXAMPLE_GRPC_TARGET", ""))
+    EXAMPLE_GRPC_USE_TLS: bool = field(default_factory=get_env("EXAMPLE_GRPC_USE_TLS", False))
+
+    def get_config(self) -> ClientsConfig:
+        """Build typed ``ClientsConfig`` with default HTTP and gRPC endpoints."""
+        example_http_headers: dict[str, str] = {}
+        if self.EXAMPLE_HTTP_API_KEY:
+            example_http_headers["Authorization"] = f"Bearer {self.EXAMPLE_HTTP_API_KEY}"
+
+        return ClientsConfig(
+            http_endpoints={
+                "example_http": HttpEndpointConfig(
+                    base_url=self.EXAMPLE_HTTP_BASE_URL,
+                    connect_timeout=self.HTTP_CONNECT_TIMEOUT,
+                    read_timeout=self.HTTP_READ_TIMEOUT,
+                    write_timeout=self.HTTP_WRITE_TIMEOUT,
+                    pool_timeout=self.HTTP_POOL_TIMEOUT,
+                    max_connections=self.HTTP_MAX_CONNECTIONS,
+                    max_keepalive_connections=self.HTTP_MAX_KEEPALIVE_CONNECTIONS,
+                    max_retries=self.HTTP_MAX_RETRIES,
+                    headers=example_http_headers,
+                ),
+            },
+            grpc_endpoints={
+                "example_grpc": GrpcEndpointConfig(
+                    target=self.EXAMPLE_GRPC_TARGET,
+                    use_tls=self.EXAMPLE_GRPC_USE_TLS,
+                    default_timeout=self.GRPC_DEFAULT_TIMEOUT,
+                    close_grace_seconds=self.GRPC_CLOSE_GRACE_SECONDS,
+                ),
+            },
+            eager_connect=self.EAGER_CONNECT,
+        )
+
+
+@dataclass
 class Settings:
     """Top-level application settings aggregate."""
 
@@ -716,6 +768,7 @@ class Settings:
     email: EmailSettings = field(default_factory=EmailSettings)
     storage: StorageSettings = field(default_factory=StorageSettings)
     stripe: StripeSettings = field(default_factory=StripeSettings)
+    clients: ClientsSettings = field(default_factory=ClientsSettings)
 
     @classmethod
     @lru_cache(maxsize=1, typed=True)
@@ -741,6 +794,7 @@ class Settings:
             email = EmailSettings()
             storage = StorageSettings()
             stripe = StripeSettings()
+            clients = ClientsSettings()
         except Exception as exc:  # noqa: BLE001
             logger.fatal("Could not load settings. %s", exc)
             sys.exit(1)
@@ -755,6 +809,7 @@ class Settings:
             email=email,
             storage=storage,
             stripe=stripe,
+            clients=clients,
         )
 
 

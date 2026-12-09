@@ -36,6 +36,9 @@ problem_details = ProblemDetailsConfig(
 """
 log = _settings.log.get_structlog_config()
 email = _settings.email.get_config()
+# Register additional typed HttpEndpointConfig / GrpcEndpointConfig entries here
+# (e.g. clients.http_endpoints["orders"] = HttpEndpointConfig(base_url=...))
+clients = _settings.clients.get_config()
 queues = _settings.queues.get_config(
     alchemy_config=alchemy,
     db_settings=_settings.db,
@@ -81,6 +84,7 @@ __all__ = (
     "alchemy",
     "asyncapi",
     "autowire",
+    "clients",
     "cors",
     "csrf",
     "email",

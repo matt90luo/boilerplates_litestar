@@ -52,6 +52,8 @@ if TYPE_CHECKING:
     from litestar_queues import QueueConfig
     from litestar_security import SecurityConfig
 
+    from app.lib.clients import ClientsConfig
+
 __all__ = ("ApplicationCore", "build_mcp_audit_hooks")
 
 logger = structlog.get_logger(__name__)
@@ -150,6 +152,7 @@ class ApplicationCore(InitPluginProtocol, CLIPluginProtocol):
     __slots__ = (
         "app_slug",
         "autowire_config",
+        "clients_config",
         "email_config",
         "mcp_config",
         "queue_config",
@@ -164,6 +167,7 @@ class ApplicationCore(InitPluginProtocol, CLIPluginProtocol):
         queue_config: QueueConfig | None = None,
         mcp_config: MCPConfig | None = None,
         email_config: EmailConfig | None = None,
+        clients_config: ClientsConfig | None = None,
     ) -> None:
         """Initialize the core plugin with optional config overrides for isolated testing."""
         self.app_slug = ""
@@ -172,6 +176,7 @@ class ApplicationCore(InitPluginProtocol, CLIPluginProtocol):
         self.queue_config = queue_config
         self.mcp_config = mcp_config
         self.email_config = email_config
+        self.clients_config = clients_config
 
     def on_cli_init(self, cli: Group) -> None:
         """Register application-specific CLI command groups."""
@@ -206,6 +211,7 @@ class ApplicationCore(InitPluginProtocol, CLIPluginProtocol):
                 queue_config=self.queue_config,
                 mcp_config=self._resolve_mcp_config(mcp_enabled=settings.mcp.ENABLED),
                 email_config=self.email_config,
+                clients_config=self.clients_config,
             )
         )
         self._enable_local_auth(app_config)

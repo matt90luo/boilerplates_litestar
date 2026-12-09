@@ -18,6 +18,7 @@ from litestar_security import SecurityPlugin
 # from litestar_vite import VitePlugin
 
 from app import config
+from app.lib.clients import ClientsPlugin
 from app.lib.settings import get_settings
 
 from litestar.channels import ChannelsPlugin
@@ -31,6 +32,8 @@ if TYPE_CHECKING:
     from litestar_queues import QueueConfig
     from litestar_security import SecurityConfig
 
+    from app.lib.clients import ClientsConfig
+
 __all__ = ("build_plugins",)
 
 
@@ -41,8 +44,13 @@ def build_plugins(
         queue_config: QueueConfig | None = None,
         mcp_config: MCPConfig | None = None,
         email_config: EmailConfig | None = None,
+        clients_config: ClientsConfig | None = None,
 ) -> list[PluginProtocol]:
-    """Build the 11 first-party Litestar plugins in deterministic registration order.
+    """Build the Litestar plugin stack in deterministic registration order.
+
+    ``ClientsPlugin`` is registered after ``SQLAlchemyPlugin`` and before ``QueuePlugin``
+    so LIFO lifespan shutdown drains in-flight queue tasks while HTTP/gRPC clients remain
+    open, then closes external clients before disposing the database engine.
 
     ``SecurityPlugin`` is always registered last so it compiles routes emitted by
     ``QueuePlugin``, ``AsyncAPIPlugin``, ``VitePlugin``, ``LitestarMCP``, and
@@ -57,6 +65,7 @@ def build_plugins(
     plugins: list[PluginProtocol] = [
         StructlogPlugin(config=config.log),
         SQLAlchemyPlugin(config=config.alchemy),
+        ClientsPlugin(config=clients_config or config.clients),
         EmailPlugin(config=resolved_email),
         ChannelsPlugin(
             backend=MemoryChannelsBackend(history=100),

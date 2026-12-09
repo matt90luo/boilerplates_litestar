@@ -6,11 +6,11 @@ from importlib import import_module
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from app.domain import accounts, admin, system, tags, teams
+    from app.domain import accounts, admin, integrations, system, tags, teams
 
-_SUBMODULES = frozenset({"accounts", "admin", "system", "tags", "teams"})
+_SUBMODULES = frozenset({"accounts", "admin", "integrations", "system", "tags", "teams"})
 
-__all__ = ("accounts", "admin", "system", "tags", "teams")
+__all__ = ("accounts", "admin", "integrations", "system", "tags", "teams")
 
 
 def __getattr__(name: str) -> Any:
